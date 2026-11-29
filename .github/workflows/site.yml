@@ -1,6 +1,7 @@
 # Build the site on every pull request and push. On main, also publish the
-# built HTML to the `site` branch, which the server checks out
-# (task vps:deploy-site in davetheninja/infrastructure).
+# built site as a GitHub release (site.tar.gz). The server checks for a new
+# release every few minutes and switches to it (the web role in
+# davetheninja/infrastructure).
 name: Site
 
 on:
@@ -29,24 +30,16 @@ jobs:
       - run: npm ci
       - run: node build/build.mjs
 
-      - name: Publish to the site branch
+      - name: Publish a release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin site > /dev/null; then
-            git fetch --depth=1 origin site
-            git worktree add -B site publish FETCH_HEAD
-          else
-            git worktree add --orphan -b site publish
-          fi
-          find publish -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -a dist/. publish/
-          cd publish
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Built site unchanged."
-            exit 0
-          fi
-          git commit -q -m "Build ${GITHUB_SHA::7}: $(git -C .. log -1 --format=%s)"
-          git push origin site
+          tag="site-$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
+          tar -czf site.tar.gz -C dist .
+          sha256sum site.tar.gz > site.tar.gz.sha256
+          gh release create "$tag" site.tar.gz site.tar.gz.sha256 \
+            --target "$GITHUB_SHA" \
+            --title "$tag" \
+            --notes "Built from ${GITHUB_SHA::7}: $(git log -1 --format=%s)" \
+            --latest

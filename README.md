@@ -154,6 +154,10 @@ Some text.
 
 ## Publishing
 
-Every push to `main` builds the site on GitHub Actions and commits the result
-to the `site` branch. The server serves a checkout of that branch; run
-`task vps:deploy-site` in `davetheninja/infrastructure` to update it.
+Every push to `main` builds the site on GitHub Actions and publishes it as a
+release named `site-<date>-<commit>`, with the built files in `site.tar.gz`.
+The server checks for a new release every five minutes and switches to it, so
+a merged change is live a few minutes later. To roll back, pin an older
+release with `task vps:deploy-site REF=<release>` in
+`davetheninja/infrastructure`; `REF=latest` goes back to following new
+releases.
