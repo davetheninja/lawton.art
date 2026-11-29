@@ -1,0 +1,26 @@
+version: "3"
+
+tasks:
+  install:
+    desc: Install the build's dependencies.
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds:
+      - npm ci
+
+  build:
+    desc: Build the site from content/ and static/ into dist/.
+    deps: [install]
+    cmds:
+      - node build/build.mjs
+
+  serve:
+    desc: Preview the site on http://localhost:8080, rebuilding on every change.
+    deps: [install]
+    cmds:
+      - node build/serve.mjs {{.PORT | default "8080"}}
+
+  clean:
+    desc: Remove dist/.
+    cmds:
+      - rm -rf dist
