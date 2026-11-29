@@ -1,0 +1,52 @@
+# Build the site on every pull request and push. On main, also publish the
+# built HTML to the `site` branch, which the server checks out
+# (task vps:deploy-site in davetheninja/infrastructure).
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: node build/build.mjs
+
+      - name: Publish to the site branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin site > /dev/null; then
+            git fetch --depth=1 origin site
+            git worktree add -B site publish FETCH_HEAD
+          else
+            git worktree add --orphan -b site publish
+          fi
+          find publish -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a dist/. publish/
+          cd publish
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Built site unchanged."
+            exit 0
+          fi
+          git commit -q -m "Build ${GITHUB_SHA::7}: $(git -C .. log -1 --format=%s)"
+          git push origin site

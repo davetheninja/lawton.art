@@ -1,0 +1,18 @@
+{
+  "name": "lawton-art",
+  "private": true,
+  "type": "module",
+  "description": "lawton.art: Markdown content built into a static site",
+  "scripts": {
+    "build": "node build/build.mjs",
+    "serve": "node build/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "image-size": "^2.2.0",
+    "markdown-it": "^15.0.3",
+    "yaml": "^2.9.1"
+  }
+}
